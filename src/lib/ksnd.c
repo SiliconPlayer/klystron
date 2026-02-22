@@ -240,6 +240,18 @@ KLYSAPI void KSND_SetVolume(KPlayer *player, int volume)
 	cyd_lock(&player->cyd, 0);
 }
 
+KLYSAPI void KSND_SetChannelMute(KPlayer *player, int channel, int muted)
+{
+	if (player == NULL || player->mus.song == NULL)
+		return;
+
+	const int n_channels = player->mus.song->num_channels;
+	if (channel < 0 || channel >= n_channels)
+		return;
+
+	mus_set_channel_volume(&player->mus, channel, muted ? 0 : MAX_VOLUME);
+}
+
 
 KLYSAPI void KSND_GetVUMeters(KPlayer *player, int *dest, int n_channels)
 {

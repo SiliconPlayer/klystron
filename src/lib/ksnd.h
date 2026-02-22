@@ -189,6 +189,15 @@ KLYSAPI extern void KSND_SetPlayerQuality(KPlayer *player, int oversample);
 KLYSAPI extern void KSND_SetVolume(KPlayer *player, int volume);
 
 /**
+ * Mute or unmute a specific song channel.
+ *
+ * @param player player context which is currently playing a song set with KSND_PlaySong()
+ * @param channel channel index [0..n_channels-1]
+ * @param muted non-zero mutes the channel, zero restores normal channel volume behavior
+ */
+KLYSAPI extern void KSND_SetChannelMute(KPlayer *player, int channel, int muted);
+
+/**
  * Enable or disable song looping.
  *
  * If a non-zero value is passed via @c looping, the playback routine will exit KSND_FillBuffer()
