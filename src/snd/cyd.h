@@ -265,6 +265,7 @@ enum
 #define CYD_NUM_WO_BUFFERS 4
 
 #define CYD_NUM_LFSR 16
+#define CYD_SCOPE_BUFFER_SAMPLES 8192
 
 extern Uint16 PulseTri_8580[8192];
 
@@ -291,6 +292,9 @@ typedef struct CydEngine_t
 #endif
 	size_t samples_output; // bytes in last cyd_output_buffer
 	CydWavetableEntry *wavetable_entries;
+	float *scope_buffer;
+	int scope_buffer_samples;
+	int scope_write_position;
 #ifdef USENATIVEAPIS
 # ifdef WIN32
 	BOOL thread_running;
@@ -350,6 +354,7 @@ void cyd_set_filter_coeffs(CydEngine * cyd, CydChannel *chn, Uint16 cutoff, Uint
 void cyd_pause(CydEngine *cyd, Uint8 enable);
 void cyd_set_callback(CydEngine *cyd, int (*callback)(void*), void*param, Uint16 period);
 void cyd_set_callback_rate(CydEngine *cyd, Uint16 period);
+void cyd_clear_scope_buffer(CydEngine *cyd);
 #ifdef NOSDL_MIXER
 int cyd_register(CydEngine * cyd, int buffer_length);
 #else

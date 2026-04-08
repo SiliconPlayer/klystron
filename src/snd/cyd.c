@@ -349,6 +349,34 @@ Uint64 map_Arduino(Uint64 x, Uint64 in_min, Uint64 in_max, Uint64 out_min, Uint6
 	return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min; //don't ask me just easiest wavegen+oscview setup involved arduino
 }
 
+static inline float cyd_scope_normalize_sample(Sint32 sample)
+{
+	const float scaled = (float) sample / (32768.0f * PRE_GAIN_DIVISOR);
+	if (scaled < -1.0f) return -1.0f;
+	if (scaled > 1.0f) return 1.0f;
+	return scaled;
+}
+
+static inline void cyd_capture_scope_sample(CydEngine *cyd, int channel, Sint32 sample)
+{
+	if (cyd == NULL || cyd->scope_buffer == NULL || cyd->scope_buffer_samples <= 0)
+		return;
+	if (channel < 0 || channel >= CYD_MAX_CHANNELS)
+		return;
+
+	const size_t offset = (size_t) channel * (size_t) cyd->scope_buffer_samples + (size_t) cyd->scope_write_position;
+	cyd->scope_buffer[offset] = cyd_scope_normalize_sample(sample);
+}
+
+void cyd_clear_scope_buffer(CydEngine *cyd)
+{
+	if (cyd == NULL || cyd->scope_buffer == NULL || cyd->scope_buffer_samples <= 0)
+		return;
+
+	memset(cyd->scope_buffer, 0, sizeof(*cyd->scope_buffer) * (size_t) CYD_MAX_CHANNELS * (size_t) cyd->scope_buffer_samples);
+	cyd->scope_write_position = 0;
+}
+
 
 void cyd_init(CydEngine *cyd, Uint32 sample_rate, int channels)
 {
@@ -392,6 +420,9 @@ void cyd_init(CydEngine *cyd, Uint32 sample_rate, int channels)
 	
 	cyd_reset_wavetable(cyd);
 #endif
+	cyd->scope_buffer_samples = CYD_SCOPE_BUFFER_SAMPLES;
+	cyd->scope_buffer = calloc((size_t) CYD_MAX_CHANNELS * (size_t) cyd->scope_buffer_samples, sizeof(*cyd->scope_buffer));
+	cyd_clear_scope_buffer(cyd);
 	
 	cyd_reserve_channels(cyd, channels);
 	
@@ -462,6 +493,14 @@ void cyd_deinit(CydEngine *cyd)
 		free(cyd->channel);
 		cyd->channel = NULL;
 	}
+
+	if (cyd->scope_buffer)
+	{
+		free(cyd->scope_buffer);
+		cyd->scope_buffer = NULL;
+		cyd->scope_buffer_samples = 0;
+		cyd->scope_write_position = 0;
+	}
 	
 	for (int i = 0; i < CYD_MAX_FX_CHANNELS; ++i)
 		cydfx_deinit(&cyd->fx[i]);
@@ -498,6 +537,7 @@ void cyd_deinit(CydEngine *cyd)
 
 void cyd_reset(CydEngine *cyd)
 {
+	cyd_clear_scope_buffer(cyd);
 	for (int i = 0; i < cyd->n_channels; ++i)
 	{
 		cyd_init_channel(cyd, &cyd->channel[i]);
@@ -2508,6 +2548,17 @@ static Sint32 cyd_output(CydEngine *cyd)
 			}
 		}
 #endif
+
+		cyd_capture_scope_sample(cyd, i, o);
+	}
+
+	if (cyd->scope_buffer && cyd->scope_buffer_samples > 0)
+	{
+		cyd->scope_write_position++;
+		if (cyd->scope_write_position >= cyd->scope_buffer_samples)
+		{
+			cyd->scope_write_position = 0;
+		}
 	}
 	
 	for (int i = 0; i < CYD_MAX_FX_CHANNELS; ++i)
