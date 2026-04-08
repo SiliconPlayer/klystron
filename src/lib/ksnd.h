@@ -247,6 +247,26 @@ KLYSAPI extern int KSND_GetChannelScopeSamples(
 	int n_channels
 );
 
+/**
+ * Get compact per-channel pattern state for host visualizers and future pattern views.
+ *
+ * For each channel, writes the following fields into @a state:
+ * - 0: current row inside the active pattern, or -1
+ * - 1: current sequence position
+ * - 2: raw note cell value
+ * - 3: current sequence note offset / transpose
+ * - 4: current channel volume
+ * - 5: raw first effect command, or -1
+ * - 6: raw instrument cell value, or the live active instrument when the row leaves it blank
+ *
+ * @param player player context which is currently playing a song set with KSND_PlaySong()
+ * @param[out] state array of 32-bit signed integers
+ * @param stride number of integers reserved for each channel, must be at least 7
+ * @param[in] n_channels get state for the first @c n_channels channels
+ * @return number of channels written
+ */
+KLYSAPI extern int KSND_GetChannelPatternState(KPlayer *player, int *state, int stride, int n_channels);
+
 #ifdef __cplusplus
 }
 #endif

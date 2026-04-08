@@ -22,6 +22,70 @@ struct KPlayer_t
 };
 
 
+enum
+{
+	KSND_CHANNEL_PATTERN_ROW = 0,
+	KSND_CHANNEL_PATTERN_SEQUENCE_POSITION = 1,
+	KSND_CHANNEL_PATTERN_NOTE = 2,
+	KSND_CHANNEL_PATTERN_NOTE_OFFSET = 3,
+	KSND_CHANNEL_PATTERN_VOLUME = 4,
+	KSND_CHANNEL_PATTERN_EFFECT = 5,
+	KSND_CHANNEL_PATTERN_INSTRUMENT = 6,
+	KSND_CHANNEL_PATTERN_STRIDE = 7,
+};
+
+
+static int ksnd_first_effect_command(const MusStep *step)
+{
+	if (step == NULL)
+	{
+		return -1;
+	}
+
+	for (int i = 0; i < MUS_MAX_COMMANDS; ++i)
+	{
+		const int command = step->command[i];
+		if (command == MUS_FX_END || command == MUS_FX_NOP || command == 0)
+		{
+			continue;
+		}
+		return command;
+	}
+
+	return -1;
+}
+
+
+static int ksnd_active_instrument_index(const KPlayer *player, int channel)
+{
+	if (player == NULL || player->mus.song == NULL || channel < 0 || channel >= MUS_MAX_CHANNELS)
+	{
+		return MUS_NOTE_NO_INSTRUMENT;
+	}
+
+	if (player->mus.song->instrument == NULL || player->mus.song->num_instruments <= 0)
+	{
+		return MUS_NOTE_NO_INSTRUMENT;
+	}
+
+	const MusInstrument *instrument = player->mus.channel[channel].instrument;
+	if (instrument == NULL)
+	{
+		return MUS_NOTE_NO_INSTRUMENT;
+	}
+
+	for (int i = 0; i < player->mus.song->num_instruments; ++i)
+	{
+		if (&player->mus.song->instrument[i] == instrument)
+		{
+			return i;
+		}
+	}
+
+	return MUS_NOTE_NO_INSTRUMENT;
+}
+
+
 KLYSAPI KSong* KSND_LoadSong(KPlayer* player, const char *path)
 {
 	KSong *song = calloc(sizeof(*song), 1);
@@ -294,6 +358,54 @@ KLYSAPI int KSND_GetChannelScopeSamples(KPlayer *player, float *scope, int sampl
 	}
 	cyd_lock(&player->cyd, 0);
 
+	return channels;
+}
+
+KLYSAPI int KSND_GetChannelPatternState(KPlayer *player, int *state, int stride, int n_channels)
+{
+	if (player == NULL || state == NULL || stride < KSND_CHANNEL_PATTERN_STRIDE || n_channels <= 0)
+	{
+		return 0;
+	}
+
+	const int channels = my_min(my_min(player->cyd.n_channels, MUS_MAX_CHANNELS), n_channels);
+	if (channels <= 0)
+	{
+		return 0;
+	}
+
+	cyd_lock(&player->cyd, 1);
+
+	for (int i = 0; i < channels; ++i)
+	{
+		int *dest = state + i * stride;
+		MusTrackStatus *track = &player->mus.song_track[i];
+		const int active_instrument = ksnd_active_instrument_index(player, i);
+
+		dest[KSND_CHANNEL_PATTERN_ROW] = -1;
+		dest[KSND_CHANNEL_PATTERN_SEQUENCE_POSITION] = track->sequence_position;
+		dest[KSND_CHANNEL_PATTERN_NOTE] = MUS_NOTE_NONE;
+		dest[KSND_CHANNEL_PATTERN_NOTE_OFFSET] = track->note_offset;
+		dest[KSND_CHANNEL_PATTERN_VOLUME] = my_min(track->volume, MAX_VOLUME);
+		dest[KSND_CHANNEL_PATTERN_EFFECT] = -1;
+		dest[KSND_CHANNEL_PATTERN_INSTRUMENT] = active_instrument;
+
+		if (track->pattern != NULL &&
+			track->pattern->step != NULL &&
+			track->pattern_step < track->pattern->num_steps)
+		{
+			const MusStep *step = &track->pattern->step[track->pattern_step];
+			dest[KSND_CHANNEL_PATTERN_ROW] = track->pattern_step;
+			dest[KSND_CHANNEL_PATTERN_NOTE] = step->note;
+			dest[KSND_CHANNEL_PATTERN_EFFECT] = ksnd_first_effect_command(step);
+			if (step->instrument != MUS_NOTE_NO_INSTRUMENT)
+			{
+				dest[KSND_CHANNEL_PATTERN_INSTRUMENT] = step->instrument;
+			}
+		}
+	}
+
+	cyd_lock(&player->cyd, 0);
 	return channels;
 }
 
