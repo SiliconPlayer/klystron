@@ -265,7 +265,7 @@ enum
 #define CYD_NUM_WO_BUFFERS 4
 
 #define CYD_NUM_LFSR 16
-#define CYD_SCOPE_BUFFER_SAMPLES 8192
+#define CYD_SCOPE_BUFFER_SAMPLES 32768
 
 extern Uint16 PulseTri_8580[8192];
 
