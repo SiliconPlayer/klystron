@@ -31,7 +31,8 @@ enum
 	KSND_CHANNEL_PATTERN_VOLUME = 4,
 	KSND_CHANNEL_PATTERN_EFFECT = 5,
 	KSND_CHANNEL_PATTERN_INSTRUMENT = 6,
-	KSND_CHANNEL_PATTERN_STRIDE = 7,
+	KSND_CHANNEL_PATTERN_VOLUME_COMMAND = 7,
+	KSND_CHANNEL_PATTERN_STRIDE = 8,
 };
 
 
@@ -389,6 +390,7 @@ KLYSAPI int KSND_GetChannelPatternState(KPlayer *player, int *state, int stride,
 		dest[KSND_CHANNEL_PATTERN_VOLUME] = my_min(track->volume, MAX_VOLUME);
 		dest[KSND_CHANNEL_PATTERN_EFFECT] = -1;
 		dest[KSND_CHANNEL_PATTERN_INSTRUMENT] = active_instrument;
+		dest[KSND_CHANNEL_PATTERN_VOLUME_COMMAND] = -1;
 
 		if (track->pattern != NULL &&
 			track->pattern->step != NULL &&
@@ -397,6 +399,9 @@ KLYSAPI int KSND_GetChannelPatternState(KPlayer *player, int *state, int stride,
 			const MusStep *step = &track->pattern->step[track->pattern_step];
 			dest[KSND_CHANNEL_PATTERN_ROW] = track->pattern_step;
 			dest[KSND_CHANNEL_PATTERN_NOTE] = step->note;
+			if (step->volume <= MAX_VOLUME) {
+				dest[KSND_CHANNEL_PATTERN_VOLUME_COMMAND] = (int)step->volume;
+			}
 			dest[KSND_CHANNEL_PATTERN_EFFECT] = ksnd_first_effect_command(step);
 			if (step->instrument != MUS_NOTE_NO_INSTRUMENT)
 			{

@@ -258,10 +258,11 @@ KLYSAPI extern int KSND_GetChannelScopeSamples(
  * - 4: current channel volume
  * - 5: raw first effect command, or -1
  * - 6: raw instrument cell value, or the live active instrument when the row leaves it blank
+ * - 7: authored row volume value, or -1 when the row has no volume cell
  *
  * @param player player context which is currently playing a song set with KSND_PlaySong()
  * @param[out] state array of 32-bit signed integers
- * @param stride number of integers reserved for each channel, must be at least 7
+ * @param stride number of integers reserved for each channel, must be at least 8
  * @param[in] n_channels get state for the first @c n_channels channels
  * @return number of channels written
  */
